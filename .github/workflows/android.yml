@@ -20,13 +20,14 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android packages
+      - name: Configure preinstalled Android SDK
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          SDK=/usr/local/lib/android/sdk
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "$SDK/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
       - name: Download Godot 4.8
         run: |
@@ -49,7 +50,7 @@ jobs:
           [gd_resource type="EditorSettings" format=3]
 
           [resource]
-          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/android_sdk_path = "/usr/local/lib/android/sdk"
           export/android/java_sdk_path = "${JAVA_HOME}"
           CFG
 
@@ -64,4 +65,19 @@ jobs:
           d=json.load(open('data/yose_real.json'))
           print('Yosemite road segments:',len(d.get('roads',[])))
           print('Yosemite trail segments:',len(d.get('trails',[])))
-          assert d.get('roads'),
+          assert d.get('roads'), 'No NPS Yosemite roads downloaded'
+          PY
+
+      - name: Parse Godot project
+        run: godot --headless --path . --editor --quit
+
+      - name: Export Android debug APK
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" build/Earth-Drive-0.13-Connected.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Earth-Drive-0.13-Connected-APK
+          path: build/Earth-Drive-0.13-Connected.apk
+          if-no-files-found: error
