@@ -64,19 +64,4 @@ jobs:
           d=json.load(open('data/yose_real.json'))
           print('Yosemite road segments:',len(d.get('roads',[])))
           print('Yosemite trail segments:',len(d.get('trails',[])))
-          assert d.get('roads'), 'No NPS Yosemite roads downloaded'
-          PY
-
-      - name: Parse Godot project
-        run: godot --headless --path . --editor --quit
-
-      - name: Export Android debug APK
-        run: |
-          mkdir -p build
-          godot --headless --path . --export-debug "Android" build/Earth-Drive-0.13-Connected.apk
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Earth-Drive-0.13-Connected-APK
-          path: build/Earth-Drive-0.13-Connected.apk
-          if-no-files-found: error
+          assert d.get('roads'),
