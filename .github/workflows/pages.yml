@@ -28,8 +28,10 @@ jobs:
 
       - name: Extract web preview
         run: |
+          rm -rf site
           mkdir -p site
-          unzip -o Earth_Drive_0_14_Web_Preview.zip -d site
+          unzip -o Earth_Drive_0_14_Web_Preview.zip
+          cp -R Earth_Drive_0_14_Web_Preview/* site/
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
