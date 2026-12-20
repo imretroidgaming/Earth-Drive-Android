@@ -1,4 +1,4 @@
-name: Build Earth Drive Connected APK
+name: Build Earth Drive Android APK
 
 on:
   workflow_dispatch:
@@ -11,11 +11,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Extract Earth Drive source
-        run: unzip -o Earth_Drive_0_13_Connected_Source.zip
+      - name: Extract Earth Drive Android source
+        run: unzip -o Earth_Drive_0_14_Android_Source.zip
 
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
@@ -25,59 +24,32 @@ jobs:
           SDK=/usr/local/lib/android/sdk
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
-          echo "$SDK/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
-          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Download Godot 4.8
-        run: |
-          wget -q "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip" -O godot.zip
-          unzip -q godot.zip
-          chmod +x Godot_v4.8-stable_linux.x86_64
-          sudo mv Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
-
-      - name: Install Godot export templates
-        run: |
-          wget -q "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz" -O templates.tpz
-          mkdir -p "$HOME/.local/share/godot/export_templates/4.8.stable"
-          unzip -q templates.tpz
-          mv templates/* "$HOME/.local/share/godot/export_templates/4.8.stable/"
-
-      - name: Configure Godot Android SDK
-        run: |
-          mkdir -p "$HOME/.config/godot"
-          cat > "$HOME/.config/godot/editor_settings-4.tres" <<CFG
-          [gd_resource type="EditorSettings" format=3]
-
-          [resource]
-          export/android/android_sdk_path = "/usr/local/lib/android/sdk"
-          export/android/java_sdk_path = "${JAVA_HOME}"
-          CFG
-
-      - name: Fetch real NPS park roads and trails
+      - name: Fetch real Yosemite NPS roads
+        working-directory: Earth_Drive_0_14_Android
         run: python3 fetch_real_data.py
 
-      - name: Verify real Yosemite road data
+      - name: Bundle Three.js
+        working-directory: Earth_Drive_0_14_Android
         run: |
-          test -s data/yose_real.json
-          python3 - <<'PY'
-          import json
-          d=json.load(open('data/yose_real.json'))
-          print('Yosemite road segments:',len(d.get('roads',[])))
-          print('Yosemite trail segments:',len(d.get('trails',[])))
-          assert d.get('roads'), 'No NPS Yosemite roads downloaded'
-          PY
+          npm pack three@0.170.0
+          mkdir -p app/src/main/assets/vendor
+          tar -xzf three-0.170.0.tgz
+          cp package/build/three.module.min.js app/src/main/assets/vendor/
+          if [ -f package/build/three.core.min.js ]; then cp package/build/three.core.min.js app/src/main/assets/vendor/; fi
+          cp package/LICENSE app/src/main/assets/vendor/THREE-LICENSE.txt
 
-      - name: Parse Godot project
-        run: godot --headless --path . --editor --quit
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
-      - name: Export Android debug APK
-        run: |
-          mkdir -p build
-          godot --headless --path . --export-debug "Android" build/Earth-Drive-0.13-Connected.apk
+      - name: Compile Android APK
+        working-directory: Earth_Drive_0_14_Android
+        run: gradle assembleDebug --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Earth-Drive-0.13-Connected-APK
-          path: build/Earth-Drive-0.13-Connected.apk
+          name: Earth-Drive-0.14-Android-APK
+          path: Earth_Drive_0_14_Android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
