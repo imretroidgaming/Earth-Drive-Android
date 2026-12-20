@@ -32,6 +32,7 @@ jobs:
           mkdir -p site
           unzip -o Earth_Drive_0_14_Web_Preview.zip
           cp -R Earth_Drive_0_14_Web_Preview/* site/
+          test -f site/index.html
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
